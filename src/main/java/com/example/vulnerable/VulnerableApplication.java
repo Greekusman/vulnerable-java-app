@@ -24,21 +24,21 @@ public class VulnerableApplication {
 
     public static void main(String[] args) {
         // VULNERABILITY: Debug logging enabled
-        System.setProperty("logging.level.root", "DEBUG");
+        System.setProperty("logging.level.root", "INFO");
         SpringApplication.run(VulnerableApplication.class, args);
     }
 
-    // VULNERABILITY: Insecure CORS configuration (CWE-942)
+    // VULNERABILITY: Insecure CORS configuration (CWE-942) DONE
     @Bean
     public WebMvcConfigurer corsConfigurer() {
         return new WebMvcConfigurer() {
             @Override
             public void addCorsMappings(CorsRegistry registry) {
-                registry.addMapping("/**")
-                        .allowedOrigins("*")  // Allows any origin
-                        .allowedMethods("*")  // Allows all HTTP methods
-                        .allowedHeaders("*")  // Allows all headers
-                        .allowCredentials(true);  // Dangerous with wildcard origin
+                registry.addMapping("/api/*") // changed
+                        .allowedOrigins("http://localhost:3000") // changed  
+                        .allowedMethods("GET", "POST") // changed  
+                        .allowedHeaders("Content-Type", "Authorization") // changed  
+                        .allowCredentials(false); // changed  
             }
         };
     }
