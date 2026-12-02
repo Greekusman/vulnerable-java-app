@@ -17,6 +17,7 @@ import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.sql.*;
 import java.util.*;
+import java.nio.file.Path; //new
 
 /**
  * Intentionally Vulnerable REST Controller
@@ -105,37 +106,59 @@ public class VulnerableController {
         return response;
     }
 
-    // VULNERABILITY: Command Injection (CWE-78)
+    // VULNERABILITY: Command Injection (CWE-78) DONE 
+
+    private static final Map<String, List<String>> ALLOWED_COMMANDS = Map.of(
+        "date", List.of("date"),
+        "whoami", List.of("whoami"),
+        "uptime", List.of("uptime")
+    ); // new
     @GetMapping("/exec")
     public Map<String, Object> executeCommand(@RequestParam String cmd) {
-        Map<String, Object> response = new HashMap<>();
-        try {
-            // Vulnerable: User input directly in shell command
-            Process process = Runtime.getRuntime().exec(cmd);
-            BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
-            StringBuilder output = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                output.append(line).append("\n");
-            }
-            process.waitFor();
+        Map<String, Object> response = new HashMap<>(); // new
+        List<String> commandArgs = ALLOWED_COMMANDS.get(cmd); // new
 
-            response.put("success", true);
-            response.put("output", output.toString());
-        } catch (Exception e) {
+        if (commandArgs == null) { // new 
+            response.put("success", false);
+            response.put("error", "Command not allowed");
+            return response;
+        } 
+        try {
+            ProcessBuilder processBuilder = new ProcessBuilder(commandArgs); // new
+            Process process = processBuilder.start(); // new
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) { // new
+                StringBuilder output = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    output.append(line).append("\n");
+                }
+                process.waitFor();
+
+                response.put("success", true);
+                response.put("output", output.toString());
+            }
+        } catch (InterruptedException e) { //new
+            Thread.currentThread().interrupt();
+            response.put("error", "Command interrupted");
+        } catch (IOException e){ // new
             response.put("error", e.getMessage());
         }
         return response;
     }
 
-    // VULNERABILITY: Path Traversal (CWE-22)
+    // VULNERABILITY: Path Traversal (CWE-22) DONE
     @GetMapping("/files")
     public Map<String, Object> getFile(@RequestParam String filename) {
         Map<String, Object> response = new HashMap<>();
         try {
-            // Vulnerable: No sanitization of file path
-            String filePath = System.getProperty("user.dir") + "/uploads/" + filename;
-            String content = new String(Files.readAllBytes(Paths.get(filePath)));
+            Path baseDir = Paths.get(System.getProperty("user.dir"), "uploads").toAbsolutePath().normalize(); // new
+            Path targetPath = baseDir.resolve(filename).normalize(); // new
+            if (!targetPath.startsWith(baseDir)) { // new
+                response.put("error", "Invalid file path");
+                return response;
+            }
+
+            String content = Files.readString(targetPath); // new
             response.put("content", content);
         } catch (IOException e) {
             response.put("error", "File not found");
