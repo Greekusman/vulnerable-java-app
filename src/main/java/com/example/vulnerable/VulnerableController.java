@@ -18,6 +18,7 @@ import java.security.MessageDigest;
 import java.sql.*;
 import java.util.*;
 import java.nio.file.Path; //new
+import org.springframework.web.util.HtmlUtils;
 
 /**
  * Intentionally Vulnerable REST Controller
@@ -153,6 +154,7 @@ public class VulnerableController {
         try {
             Path baseDir = Paths.get(System.getProperty("user.dir"), "uploads").toAbsolutePath().normalize(); // new
             Path targetPath = baseDir.resolve(filename).normalize(); // new
+
             if (!targetPath.startsWith(baseDir)) { // new
                 response.put("error", "Invalid file path");
                 return response;
@@ -172,14 +174,19 @@ public class VulnerableController {
                                           @RequestParam("filename") String filename) {
         Map<String, Object> response = new HashMap<>();
         try {
-            // Vulnerable: No file type validation, no size limits
-            String uploadPath = System.getProperty("user.dir") + "/uploads/" + filename;
-            Files.write(Paths.get(uploadPath), fileContent.getBytes());
+            Path baseDir = Paths.get(System.getProperty("user.dir"), "uploads").toAbsolutePath().normalize(); // new
+            String safeword = Paths.get(filename).getFileName().toString(); // new
+            Path targetPath = baseDir.resolve(safeword).normalize(); // new
+
+            if (!targetPath.startsWith(baseDir)) { // new
+                response.put("error", "Invalid file path");
+                return response;
+            }
 
             response.put("success", true);
             response.put("filename", filename);
-            response.put("path", uploadPath);
-        } catch (IOException e) {
+            response.put("path", targetPath.toString()); // changed
+        } catch (Exception e) {
             response.put("error", e.getMessage());
         }
         return response;
@@ -188,8 +195,8 @@ public class VulnerableController {
     // VULNERABILITY: Cross-Site Scripting (XSS) (CWE-79)
     @GetMapping("/search")
     public String search(@RequestParam String query) {
-        // Vulnerable: Reflects user input without sanitization
-        return "<h1>Search Results for: " + query + "</h1>";
+        String safeword = HtmlUtils.htmlEscape(query); // new
+        return "<h1>Search Results for: " + safeword + "</h1>"; // changed
     }
 
     // VULNERABILITY: Server-Side Request Forgery (SSRF) (CWE-918)
